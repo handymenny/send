@@ -35,6 +35,10 @@ Config options expecting array values (e.g. `EXPIRE_TIMES_SECONDS`, `DOWNLOAD_CO
 | `NODE_ENV`       | Run in `development` mode (unsafe) or `production` mode (the default)
 | `SEND_FOOTER_DMCA_URL` | A URL to a contact page for DMCA requests (empty / not shown by default)
 | `SENTRY_CLIENT`, `SENTRY_DSN`  | Sentry Client ID and DSN for error tracking (optional, disabled by default)
+| `BASIC_AUTH_REQUIRED` | Require Basic Auth for uploads (defaults to `false`)
+| `BASIC_AUTH_USERS_FILE` | Path to the `username:bcrypt-hash` users file (defaults to `/app/server/users.txt` in the Docker image)
+
+To enable upload authentication, set `BASIC_AUTH_REQUIRED=true` in the container environment and mount a private users file read-only at the configured path. Generate password hashes from a source checkout with `node scripts/hash-basic-auth-password.js <username>`. The server refuses to start if authentication is enabled but the users file is missing, unreadable, malformed, or empty. Use HTTPS because credentials are sent with every upload.
 
 *Note: more options can be found here: https://github.com/timvisee/send/blob/master/server/config.js*
 

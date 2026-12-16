@@ -4,6 +4,7 @@ const config = require('../config');
 const mozlog = require('../log');
 const Limiter = require('../limiter');
 const fxa = require('../fxa');
+const basicAuth = require('../middleware/basicAuth');
 const { encryptedSize } = require('../../app/utils');
 
 const { Transform } = require('stream');
@@ -33,6 +34,14 @@ module.exports = function(ws, req) {
       const owner = crypto.randomBytes(10).toString('hex');
 
       const fileInfo = JSON.parse(message);
+      if (
+        !fileInfo ||
+        typeof fileInfo !== 'object' ||
+        Array.isArray(fileInfo)
+      ) {
+        ws.send(JSON.stringify({ error: 400 }));
+        return ws.close();
+      }
       const timeLimit = fileInfo.timeLimit || config.default_expire_seconds;
       const dlimit = fileInfo.dlimit || config.default_downloads;
       const metadata = fileInfo.fileMetadata;
@@ -53,9 +62,20 @@ module.exports = function(ws, req) {
         );
         return ws.close();
       }
+      if (config.basic_auth_required) {
+        const uploadUser = await basicAuth.verify(fileInfo.basicAuth);
+        if (cancelled) {
+          return;
+        }
+        if (!uploadUser) {
+          ws.send(JSON.stringify({ error: 401, code: 'basic-auth' }));
+          return ws.close();
+        }
+      }
       if (
         !metadata ||
         !auth ||
+        !/^send-v1\s+\S+$/.test(auth) ||
         timeLimit <= 0 ||
         timeLimit > maxExpireSeconds ||
         dlimit > maxDownloads

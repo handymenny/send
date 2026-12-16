@@ -8,6 +8,9 @@ module.exports = {
     MAX_FILES_PER_ARCHIVE: config.max_files_per_archive,
     MAX_ARCHIVES_PER_USER: config.max_archives_per_user
   },
+  AUTH: {
+    BASIC_AUTH_REQUIRED: config.basic_auth_required
+  },
   WEB_UI: {
     FOOTER_DONATE_URL: config.footer_donate_url,
     FOOTER_CLI_URL: config.footer_cli_url,

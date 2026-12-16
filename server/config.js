@@ -204,6 +204,16 @@ const conf = convict({
     default: `${tmpdir()}${path.sep}send-${randomBytes(4).toString('hex')}`,
     env: 'FILE_DIR'
   },
+  basic_auth_required: {
+    format: Boolean,
+    default: false,
+    env: 'BASIC_AUTH_REQUIRED'
+  },
+  basic_auth_users_file: {
+    format: String,
+    default: path.join(__dirname, 'users.txt'),
+    env: 'BASIC_AUTH_USERS_FILE'
+  },
   fxa_url: {
     format: 'url',
     default: 'https://send-fxa.dev.lcip.org',

@@ -6,9 +6,11 @@ import faviconProgressbar from './ui/faviconProgressbar';
 import okDialog from './ui/okDialog';
 import shareDialog from './ui/shareDialog';
 import signupDialog from './ui/signupDialog';
+import basicAuthDialog from './ui/basicAuthDialog';
 import surveyDialog from './ui/surveyDialog';
 import { bytes, locale } from './utils';
 import { copyToClipboard, delay, openLinksInNewTab, percent } from './utils';
+import { createBasicAuthHeader } from './basicAuth';
 
 export default function(state, emitter) {
   let lastRender = 0;
@@ -16,6 +18,12 @@ export default function(state, emitter) {
 
   function render() {
     emitter.emit('render');
+  }
+
+  function promptForBasicAuth(invalidCredentials = false) {
+    state.uploadBasicAuthHeader = null;
+    state.modal = basicAuthDialog(invalidCredentials);
+    render();
   }
 
   async function checkFiles() {
@@ -140,6 +148,18 @@ export default function(state, emitter) {
     }
   });
 
+  emitter.on('basicAuthSubmit', ({ username, password }) => {
+    try {
+      state.uploadBasicAuthHeader = createBasicAuthHeader(username, password);
+      state.modal = null;
+      render();
+      emitter.emit('upload');
+    } catch (e) {
+      state.modal = basicAuthDialog(true);
+      render();
+    }
+  });
+
   emitter.on('upload', async () => {
     if (state.storage.files.length >= state.LIMITS.MAX_ARCHIVES_PER_USER) {
       state.modal = okDialog(
@@ -147,6 +167,10 @@ export default function(state, emitter) {
           count: state.LIMITS.MAX_ARCHIVES_PER_USER
         })
       );
+      return render();
+    }
+    if (state.AUTH.BASIC_AUTH_REQUIRED && !state.uploadBasicAuthHeader) {
+      state.modal = basicAuthDialog();
       return render();
     }
     const archive = state.archive;
@@ -161,8 +185,13 @@ export default function(state, emitter) {
 
     const links = openLinksInNewTab();
     await delay(200);
+    let keepArchive = false;
     try {
-      const ownedFile = await sender.upload(archive, state.user.bearerToken);
+      const ownedFile = await sender.upload(
+        archive,
+        state.user.bearerToken,
+        state.uploadBasicAuthHeader
+      );
       state.storage.totalUploads += 1;
       faviconProgressbar.updateFavicon(0);
 
@@ -181,6 +210,9 @@ export default function(state, emitter) {
       if (err.message === '0') {
         //cancelled. do nothing
         render();
+      } else if (err.code === 'basic-auth') {
+        keepArchive = true;
+        promptForBasicAuth(true);
       } else if (err.message === '401') {
         const refreshed = await state.user.refresh();
         if (refreshed) {
@@ -199,7 +231,9 @@ export default function(state, emitter) {
       }
     } finally {
       openLinksInNewTab(links, false);
-      archive.clear();
+      if (!keepArchive) {
+        archive.clear();
+      }
       state.uploading = false;
       state.transfer = null;
       await state.user.syncFileList();

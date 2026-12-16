@@ -43,7 +43,7 @@ export default class FileSender extends Nanobus {
     }
   }
 
-  async upload(archive, bearerToken) {
+  async upload(archive, bearerToken, basicAuthHeader) {
     if (this.cancelled) {
       throw new Error(0);
     }
@@ -64,7 +64,8 @@ export default class FileSender extends Nanobus {
       p => {
         this.progress = [p, totalSize];
         this.emit('progress');
-      }
+      },
+      basicAuthHeader
     );
 
     if (this.cancelled) {

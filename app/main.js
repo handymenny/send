@@ -1,4 +1,4 @@
-/* global DEFAULTS LIMITS WEB_UI PREFS */
+/* global AUTH DEFAULTS LIMITS WEB_UI PREFS */
 import 'core-js';
 import 'fast-text-encoding'; // MS Edge support
 import 'intl-pluralrules';
@@ -49,6 +49,7 @@ if (process.env.NODE_ENV === 'production') {
   // eslint-disable-next-line require-atomic-updates
   window.initialState = {
     LIMITS,
+    AUTH,
     DEFAULTS,
     WEB_UI,
     PREFS,
@@ -64,6 +65,7 @@ if (process.env.NODE_ENV === 'production') {
     storage,
     sentry: Sentry,
     user: new User(storage, LIMITS, window.AUTH_CONFIG),
+    uploadBasicAuthHeader: null,
     transfer: null,
     fileInfo: null,
     locale: locale()

@@ -171,7 +171,9 @@ function listenForResponse(ws, canceller) {
       try {
         const response = JSON.parse(msg.data);
         if (response.error) {
-          throw new Error(response.error);
+          const error = new Error(response.error);
+          error.code = response.code;
+          throw error;
         } else {
           resolve(response);
         }
@@ -192,6 +194,7 @@ async function upload(
   dlimit,
   bearerToken,
   onprogress,
+  basicAuthHeader,
   canceller
 ) {
   let size = 0;
@@ -212,6 +215,7 @@ async function upload(
       fileMetadata: metadataHeader,
       authorization: `send-v1 ${verifierB64}`,
       bearer: bearerToken,
+      basicAuth: basicAuthHeader,
       timeLimit,
       dlimit
     };
@@ -268,7 +272,8 @@ export function uploadWs(
   timeLimit,
   dlimit,
   bearerToken,
-  onprogress
+  onprogress,
+  basicAuthHeader
 ) {
   const canceller = { cancelled: false };
 
@@ -285,6 +290,7 @@ export function uploadWs(
       dlimit,
       bearerToken,
       onprogress,
+      basicAuthHeader,
       canceller
     )
   };

@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const storage = require('../storage');
 const config = require('../config');
 const fxa = require('../fxa');
+const basicAuth = require('./basicAuth');
 
 module.exports = {
   hmac: async function(req, res, next) {
@@ -77,5 +78,6 @@ module.exports = {
     } else {
       next();
     }
-  }
+  },
+  basic: basicAuth.middleware
 };

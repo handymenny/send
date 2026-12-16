@@ -53,6 +53,10 @@ const fxa = {
   verify: sinon.stub().resolves(null)
 };
 
+const basicAuth = {
+  verify: sinon.stub().resolves(null)
+};
+
 const log = {
   error: sinon.stub(),
   info: sinon.stub()
@@ -65,6 +69,7 @@ const config = {
   max_expire_seconds: 86400,
   max_downloads: 100,
   fxa_required: false,
+  basic_auth_required: false,
   deriveBaseUrl: () => 'https://send.example.com'
 };
 
@@ -72,6 +77,7 @@ const wsRoute = proxyquire('../../server/routes/ws', {
   '../storage': storage,
   '../config': config,
   '../fxa': fxa,
+  '../middleware/basicAuth': basicAuth,
   '../log': () => log
 });
 
@@ -88,6 +94,7 @@ async function startUpload(ws) {
     JSON.stringify({
       fileMetadata: 'metadata',
       authorization: 'send-v1 verifier',
+      basicAuth: 'Basic dXNlcjpwYXNz',
       timeLimit: 300,
       dlimit: 1
     })
@@ -100,6 +107,8 @@ describe('/api/ws', function() {
   afterEach(function() {
     storage.set.resetHistory();
     fxa.verify.resetHistory();
+    basicAuth.verify.resetHistory();
+    config.basic_auth_required = false;
     log.error.resetHistory();
   });
 
@@ -158,5 +167,48 @@ describe('/api/ws', function() {
 
     sinon.assert.notCalled(storage.set);
     fxa.verify.resolves(null);
+  });
+
+  it('rejects a WebSocket upload when required Basic Auth is invalid', async function() {
+    config.basic_auth_required = true;
+    const ws = new FakeSocket();
+
+    await startUpload(ws);
+
+    assert.deepEqual(ws.sent[0], { error: 401, code: 'basic-auth' });
+    sinon.assert.notCalled(storage.set);
+    sinon.assert.calledWith(basicAuth.verify, 'Basic dXNlcjpwYXNz');
+  });
+
+  it('accepts a WebSocket upload when required Basic Auth is valid', async function() {
+    config.basic_auth_required = true;
+    basicAuth.verify.resolves({ username: 'user' });
+    const ws = new FakeSocket();
+
+    await startUpload(ws);
+    ws.emit('message', EOF);
+
+    await storage.set.firstCall.returnValue;
+    await tick();
+    sinon.assert.calledWith(basicAuth.verify, 'Basic dXNlcjpwYXNz');
+  });
+
+  it('does not continue when the client disconnects during Basic Auth', async function() {
+    config.basic_auth_required = true;
+    let authenticate;
+    basicAuth.verify.returns(
+      new Promise(resolve => {
+        authenticate = resolve;
+      })
+    );
+    const ws = new FakeSocket();
+
+    await startUpload(ws);
+    ws.disconnect(1001);
+    authenticate({ username: 'user' });
+    await tick();
+
+    sinon.assert.notCalled(storage.set);
+    basicAuth.verify.resolves(null);
   });
 });
